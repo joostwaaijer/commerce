@@ -229,7 +229,7 @@ class Inventory extends Component
         $inventoryItemId = $inventoryItem instanceof InventoryItem ? $inventoryItem->id : $inventoryItem;
         $inventoryLocationId = $inventoryLocation instanceof InventoryLocation ? $inventoryLocation->id : $inventoryLocation;
 
-        $result = $this->getInventoryLevelQuery(withTrashed: $withTrashed, inventoryLocationId: $inventoryLocationId)
+        $result = $this->getInventoryLevelQuery(withTrashed: $withTrashed, inventoryLocationId: $inventoryLocationId, inventoryItemIds: [$inventoryItemId])
             ->andWhere([
                 'inventoryLocationId' => $inventoryLocationId,
                 'inventoryItemId' => $inventoryItemId,
@@ -368,9 +368,11 @@ class Inventory extends Component
      * @param int|null $limit
      * @param int|null $offset
      * @param bool $withTrashed
+     * @param int|null $inventoryLocationId
+     * @param int[]|null $inventoryItemIds
      * @return Query
      */
-    public function getInventoryLevelQuery(?int $limit = null, ?int $offset = null, bool $withTrashed = false, ?int $inventoryLocationId = null): Query
+    public function getInventoryLevelQuery(?int $limit = null, ?int $offset = null, bool $withTrashed = false, ?int $inventoryLocationId = null, ?array $inventoryItemIds = null): Query
     {
         $inventoryTotals = (new Query())
             ->select([
@@ -388,6 +390,12 @@ class Inventory extends Component
         // to all locations × all items before the outer WHERE can filter it down.
         if ($inventoryLocationId !== null) {
             $inventoryTotals->andWhere(['il.id' => $inventoryLocationId]);
+        }
+
+        // Scoping the inventory items in the subquery keeps it from aggregating the
+        // transactions of every inventory item when only a few are requested.
+        if ($inventoryItemIds !== null) {
+            $inventoryTotals->andWhere(['ii.id' => $inventoryItemIds]);
         }
 
         $query = (new Query())
